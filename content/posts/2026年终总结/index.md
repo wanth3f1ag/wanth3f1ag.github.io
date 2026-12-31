@@ -1,11 +1,12 @@
 ---
 title: 2026年终总结
 date: 2026-12-31T22:49:35+08:00
-lastmod: 2026-12-31T22:49:35+08:00
 summary: 今年貌似一直在奔波
 url: /posts/2026年终总结/
 categories:
+  - 瞎聊些什么
 tags:
+  - 2026年终总结
 draft: false
 ---
 # 前言
