@@ -1024,9 +1024,9 @@ ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that 
 假设某个注入的注入类型是数字型，那么
 
 ```
-?select * from information where id=1 and 1=1页面运行正常
+select * from information where id=1 and 1=1页面运行正常
 
-?id=1 and 1=2页面运行错误
+select * from information where id=1 and 1=2页面运行错误
 ```
 
 ![image-20250829112852026](image/image-20250829112852026.png)
@@ -1059,8 +1059,8 @@ select * from <表名> where id = ‘x and 1=2’
 
 ```
 
-select * from <表名> where id = '1’ and ‘1’ = '1'--+'
-?id=1’ and ‘1’ = '1'--+,页面运行正常
+select * from <表名> where id = '1’ and ‘1’ = '1'
+?id=1’ and ‘1’ = '1,页面运行正常
 
 ?id=1’ and ‘1’ = '2,页面运行错误
 ```

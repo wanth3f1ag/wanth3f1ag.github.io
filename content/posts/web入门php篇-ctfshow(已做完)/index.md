@@ -1,4 +1,4 @@
-﻿---
+---
 title: "web入门php篇-ctfshow(已做完)"
 date: 2024-11-10T13:31:35+08:00
 summary: "web入门php篇-ctfshow(已做完)"
@@ -60,7 +60,7 @@ if(isset($_GET['num'])){
 
 
 
-f(intval($num))--检查变量 `$num` 的整数值是否为真（即非零）
+if(intval($num))--检查变量 `$num` 的整数值是否为真（即非零）
 
 if(preg_match("/[0-9]/", $num))--用于检查变量 `$num` 是否包含至少一个数字字符（0-9）
 

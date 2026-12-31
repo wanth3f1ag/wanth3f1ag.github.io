@@ -1,4 +1,4 @@
-﻿---
+---
 title: "域渗透之Kerberos协议"
 date: 2025-11-07T12:19:10+08:00
 summary: "域渗透之Kerberos协议"
@@ -123,7 +123,7 @@ service/hostname[:port][/instance]
 
 在前面我们也说过在AS_REQ返回的TGT票据中会包含PAC，PAC中包含用户的sid，用户所在的组，并且在后续的TGS_REQ过程中KDC也会验证PAC签名，确保PAC没有被篡改，如果PAC完好，则重新构造新的PAC放在TGS票据中，到最后一步AP_Rep这里，服务会拿着PAC去KDC那边询问用户有没有访问权限，KDC解密PAC。获取用户的sid，以及所在的组，再判断用户是否有访问服务的权限，有访问权限就允许用户访问。
 
-## Attack_methods
+# Attack methods
 
 ## AS_REQ阶段的攻击
 

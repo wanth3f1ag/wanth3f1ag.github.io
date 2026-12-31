@@ -1,4 +1,4 @@
-﻿---
+---
 title: "CSRF的一点点学习"
 date: 2025-02-17T23:51:43+08:00
 summary: "CSRF的一点点学习"
@@ -9,20 +9,6 @@ tags:
   - "CSRF"
 draft: false
 ---
-
-# 0x01前言
-
-因为刷ctfshow的时候没有专门的板块是关于CSRF的，所以这方面的知识一直只是停留在一个浅层，今天做题碰到一个CSRF的题目，刚好赶紧来学习一下
-
-# 0x02正文
-
-参考文章:
-
-[CSRF 攻击详解](https://www.cnblogs.com/54chensongxia/p/11693666.html)
-
-[CSRF详解](https://juejin.cn/post/7008171429845811207)
-
-[csrf漏洞详解](https://blog.csdn.net/2301_80661529/article/details/136383899)
 
 ## 什么是CSRF？
 

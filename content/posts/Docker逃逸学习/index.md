@@ -14,9 +14,39 @@ draft: false
 
 趁着这几天刚出完公司的题，抽出时间看了一下docker逃逸方面的东西，这里的话主要就是放攻击手法了，一些基础的概念就懒得赘述了
 
-# 如何判断虚拟环境类型
+# Linux内核安全机制
 
-参考：https://yuy0ung.github.io/blog/%E4%BA%91%E5%AE%89%E5%85%A8/%E8%AF%86%E5%88%AB%E8%99%9A%E6%8B%9F%E6%9C%BAdocker%E5%92%8Ck8s%E9%9B%86%E7%BE%A4%E7%8E%AF%E5%A2%83/
+## Namespace内核命名空间
+
+Linux中的Namespace是一种隔离机制，可以将不同的进程之间的资源进行隔离，实现容器与容器，容器与宿主机，进程与进程之间的隔离。
+
+比如PID Namespace，在容器A中，一个进程可能是PID233，但是在容器B中，该进程可能是PID334
+
+Namspace的几种类型：
+
+1. PID namespace：隔离进程号和进程树视图，使得每个进程都有一套独立的进程ID，进程只能看到相同namespace下的其他进程。例如某个容器中的PID 1往往只是同一层PID Namespace中的PID 1，而在其他PID Namespace中并不存在，在多层PID namespace下可能会是不同的PID编号。
+2. User namespace：隔离用户ID/组ID的权限语义，使得不同namespace下的进程可以有不同的用户和用户组ID，进程只能对相同namespace下的用户进行权限管理。假如开启User namespace后，在容器中的root是UID(0)，但是在宿主机中就未必是UID(0)，也可能是UID(10000)
+3. Mount namespace：隔离挂载点集合和挂载树结构，使得每个namespace可以有独立的挂载点和文件系统层次结构，进程只能看到相同namespace下的文件系统。
+4. Network namespace：隔离网络协议栈，使得每个namespace有独立的网络设备、IP地址、端口等网络资源，进程只能访问相同namespace下的网络资源。
+5. UTS namespace：隔离主机名和域名，使得每个namespace有独立的主机名和域名，进程只能访问相同namespace下的主机名和域名。
+
+## Cgroups控制组
+
+`cgroup` 全称是 control group控制组，和namespace不同，cgroup 解决的是：你最多能用多少资源、你的资源使用如何被统计、以及内核如何对这一组进程施加控制策略。
+
+简单来说，cgroup是内核用来把进程分组，并对整组进程实施资源限制、资源计量和行为控制的机制。
+
+cgroup中通常会有一组控制器，控制器分别会管理控制例如cpu，memory，pids等
+
+当进程分配资源，消耗CPU，创建新进程后，内核会检查这个进程属于哪个cgroup，这个cgroup对应的控制器下有哪些限制和策略
+
+Linux内核目前存在两个主要的Cgroup版本，v1和v2
+
+![](image/Pasted%20image%2020260604205544.png)
+
+相比于v1，v2进行了一个统一层级的操作，控制器会共用一棵树，而v1会给每个控制器都单独分配一个独立层级，相对来说要复杂的多
+
+# 如何判断虚拟环境类型
 
 通常在getshell之后，我们都需要考虑一个问题：我们是真的拿到目标机器的shell了还是只是处于机器中虚拟环境里？前者的话肯定直接做一些比如提权，内网穿透，横向移动，权限维持等内网渗透的手法，但是如果我们此时是处在机器中的虚拟环境中的话，我们需要先判断该虚拟环境的类型
 
@@ -57,15 +87,18 @@ bash，sh，python，node，java，nginx，tini，supervisord
 
 ## 检查根目录下.dockerenv文件
 
+`.dockerenv`文件是Docker守护进程的配置文件，它包含了Docker守护进程的运行参数和配置信息。这个文件通常用于配置Docker守护进程的行为，例如容器的网络设置、存储驱动、卷管理等。.dockerenv文件是一个文本文件，其中包含了一些环境变量，这些环境变量描述了Docker守护进程的状态和配置。这个文件通常由Docker守护进程的配置脚本生成，并保存在Docker守护进程的数据目录中。
+
 ```bash
 ls -la /.dockerenv
+ls -la / | group "docker"
 ```
 
 通过判断根目录下的`.dockerenv`文件是否存在，确认当前环境是否为容器环境。
 
-需要注意：有些 Docker 容器可能没有这个文件，甚至有些镜像为了伪装会删除掉这个文件
+需要注意：有些 Docker 容器可能没有这个文件，甚至有些为了伪装会删除掉这个文件
 
-## 看 cgroup 信息
+## 看容器cgroup 信息
 
 ```bash
 cat /proc/1/cgroup
@@ -73,16 +106,14 @@ cat /proc/1/cgroup
 cat /proc/self/cgroup
 ```
 
-这个文件是一个 **内核提供的虚拟文件，里面包含了PID 1 这个进程属于哪些 cgroup**，而cgroup 是 Linux 用来做**资源隔离和限制**的机制，通常用于限制一个进程/容器的cpu，内存等资源使用
+这个文件是用来记录进程的控制组cgroup信息
 
-Linux内核目前存在两个主要的Cgroup版本，v1和v2
+从cgroup信息中，如果是Docker容器的话则会显示`/docker/<container_id>`，而K8s默认会显示
+`/kubepods/burstable/pod`前缀
 
-![](image/Pasted%20image%2020260604205544.png)
-
-如果是Docker容器的话则会显示`/docker/<container_id>`，不过这个方法仅仅使用于v1，在 Cgroup v2 下Docker 默认启用Cgroup 命名空间，也就是 **private cgroup namespace**，所以此时 /proc/1/cgroup 显示的是**容器自己的 cgroup 命名空间视角**，不是宿主机上的真实路径。
+不过这个方法仅仅使用于v1，在 Cgroup v2 下Docker 默认启用Cgroup 命名空间，也就是 private cgroup namespace，所以此时 /proc/1/cgroup 显示的是容器自己的 cgroup 命名空间视角，不是宿主机上的真实路径。
 
 ![](image/Pasted%20image%2020260604210005.png)
-
 # Docker逃逸手法
 
 ## Docker 安装
@@ -123,15 +154,15 @@ sudo docker run hello-world
 
 procfs（/proc）是Linux 内核提供的伪文件系统，它里面很多文件不是磁盘上的真实文件，而是内核状态或内核配置的接口。
 
-其中/proc/sys/kernel/core_pattern 文件是 Linux 内核的一个 sysctl 参数，用来控制 **程序崩溃时 core dump（崩溃转储文件） 怎么生成**。
+其中/proc/sys/kernel/core_pattern 文件是 Linux 内核的一个 sysctl 参数，用来控制程序崩溃时 core（崩溃转储文件） 怎么生成。
 
-core dump 是什么？当进程因为异常信号崩溃时，Linux 可以把这个进程当时的内存、寄存器状态等保存下来，生成一个 core 文件，方便调试。而具体怎么生成这个core文件则由core_pattern来决定
+当进程因为异常信号崩溃时，Linux 可以把这个进程当时的内存、寄存器状态等保存下来，生成一个 core 文件，方便调试。而具体怎么生成这个core文件则由core_pattern来决定
 
 ### 漏洞利用条件
 
-1. **宿主机procfs被错误的挂载在容器中**
-2. 从 2.6.19 内核版本开始，Linux 支持在 /proc/sys/kernel/core_pattern 中使用新语法。**如果该文件中的首个字符是管道符 | ，那么该行的剩余内容将被当作用户空间程序或脚本解释并执行**
-3. 容器**未开启User Namespace**时，容器中的root用户与宿主机的root用户UID会一致，则可能导致挂载在容器中的procfs下文件可写
+1. 宿主机的procfs（/proc）被错误的挂载在容器中，则容器可读取宿主机所有进程的状态、环境变量以及内存映射
+2. 从 2.6.19 内核版本开始，Linux支持在 /proc/sys/kernel/core_pattern 中使用新语法。如果该文件中的首个字符是管道符 | ，那么该行的剩余内容将被当作用户空间程序或脚本解释并执行
+3. 容器未开启User Namespace，此时容器中的root用户与宿主机的root用户UID会一致，那么容器的root(0)在宿主机内核上看起来也是root身份（uid=0）则可能导致挂载在容器中的procfs下文件可控
 
 也就是说，如果宿主机 procfs 被挂进容器，并且容器 root 没有被 User Namespace 映射隔离，那么容器就能修改宿主机的 core_pattern，再通过制造崩溃让宿主机内核执行攻击者指定的程序，从而实现逃逸。
 
@@ -429,6 +460,8 @@ curl -sN -X POST --unix-socket /var/run/docker.sock \
 
 在如此高的权限下就容易存在容器逃逸的危险
 
+了解知识的原理
+
 ### 判断容器是否为特权模式
 
 ```bash
@@ -569,3 +602,5 @@ https://www.cnblogs.com/CVE-Lemon/p/18674800
 https://www.isisy.com/1510.html
 
 https://github.com/teamssix/container-escape-check
+
+https://forum.butian.net/share/2638
